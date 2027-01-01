@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APK Builder — конструктор приложений на GitHub Pages</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root { --bg:#0f1420; --panel:#1a2130; --card:#212a3d; --accent:#4f8cff; --ok:#3ddc84; --err:#ff6b6b; --text:#e8edf6; --dim:#93a1b8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Segoe UI', Roboto, Arial, sans-serif; }
+  header { padding:18px 24px; background:var(--panel); border-bottom:1px solid #2c3852; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:var(--dim); font-size:13px; }
+  main { max-width:980px; margin:0 auto; padding:20px; }
+  .panel { background:var(--panel); border:1px solid #2c3852; border-radius:12px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  h3 { font-size:14px; margin:14px 0 8px; }
+  label { display:block; font-size:12px; color:var(--dim); margin:8px 0 4px; }
+  input, select, textarea { width:100%; background:#131926; color:var(--text); border:1px solid #34415f; border-radius:8px; padding:9px 11px; font-size:14px; outline:none; }
+  input:focus, select:focus { border-color:var(--accent); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-size:14px; cursor:pointer; }
+  button:hover { filter:brightness(1.12); }
+  button.secondary { background:#2c3852; }
+  button.danger { background:#5a2733; }
+  button.small { padding:5px 10px; font-size:12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > * { flex:1; min-width:150px; }
+  .row > button { flex:0 0 auto; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs button { background:#2c3852; }
+  .tabs button.active { background:var(--accent); }
+  .hidden { display:none; }
+  .screenbar { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .screenbar .screentab { background:#2c3852; padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .screenbar .screentab.active { background:var(--accent); }
+  .screenbar .screentab .x { color:#f0a0a0; margin-left:6px; }
+  .widget { background:var(--card); border:1px solid #34415f; border-radius:10px; padding:12px; margin-bottom:10px; }
+  .widget .whead { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-weight:600; font-size:13px; }
+  .action { background:#131926; border:1px dashed #34415f; border-radius:8px; padding:8px; margin-top:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .action select { width:auto; flex:0 0 130px; }
+  .action input { flex:1; min-width:110px; }
+  #log { background:#0a0e16; border:1px solid #2c3852; border-radius:10px; padding:12px; font-family:Consolas, monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow-y:auto; min-height:60px; color:#b9c6dd; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  #preview { background:#131926; border:2px solid #34415f; border-radius:18px; width:260px; min-height:340px; margin:0 auto; padding:16px 12px; display:flex; flex-direction:column; gap:8px; }
+  #preview .pv-text { font-size:15px; color:#fff; }
+  #preview .pv-button { background:var(--accent); color:#fff; border-radius:10px; text-align:center; padding:9px; font-size:14px; }
+  #preview .pv-input { background:#1d2434; border:1px solid #34415f; color:var(--dim); border-radius:8px; padding:9px; font-size:13px; }
+  .hint { color:var(--dim); font-size:12px; margin-top:6px; line-height:1.5; }
+  a { color:var(--accent); }
+  .big { width:100%; padding:14px; font-size:16px; margin-top:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>APK Builder — конструктор Android-приложений</h1>
+  <p>Собирай приложения из блоков или загружай свой проект — сборка идёт бесплатно на серверах GitHub Actions. Работает прямо в браузере.</p>
+</header>
+<main>
+
+<div class="panel">
+  <h2>1. Подключение к GitHub</h2>
+  <div class="row">
+    <div><label>Имя пользователя GitHub</label><input id="ghUser" placeholder="ваш_логин"></div>
+    <div><label>Personal Access Token (repo + workflow)</label><input id="ghToken" type="password" placeholder="ghp_..."></div>
+    <div><label>Репозиторий для сборок</label><input id="ghRepo" value="my-apk-app"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button id="btnConnect">Подключить GitHub</button>
+    <button id="btnForget" class="secondary">Забыть токен</button>
+  </div>
+  <p class="hint">Токен хранится только в вашем браузере и отправляется исключительно на api.github.com. Как создать токен — см. README (шаг 2).</p>
+</div>
+
+<div class="panel">
+  <div class="tabs">
+    <button id="tabBlocks" class="active">🧩 Конструктор блоков</button>
+    <button id="tabZip">📦 Готовый проект (zip)</button>
+  </div>
+
+  <div id="blocksPane">
+    <div class="row">
+      <div><label>Название приложения</label><input id="appName" value="Моё приложение"></div>
+      <div><label>Package (уникальный ID)</label><input id="appPkg" value="com.example.myapp"></div>
+    </div>
+
+    <h3>Экраны</h3>
+    <div class="screenbar" id="screenBar"></div>
+    <div class="row">
+      <div><label>Имя нового экрана</label><input id="newScreenName" placeholder="Экран 3"></div>
+      <button id="btnAddScreen" class="secondary">+ Добавить экран</button>
+    </div>
+
+    <h3>Элементы экрана: <span id="curScreenName"></span></h3>
+    <div class="row" style="margin-bottom:10px">
+      <button class="secondary small" onclick="addWidget('text')">+ Текст</button>
+      <button class="secondary small" onclick="addWidget('button')">+ Кнопка</button>
+      <button class="secondary small" onclick="addWidget('input')">+ Поле ввода</button>
+      <button class="secondary small" onclick="addWidget('counter')">+ Счётчик</button>
+    </div>
+    <div id="widgetList"></div>
+  </div>
+
+  <div id="zipPane" class="hidden">
+    <h3>Загрузите zip с Android-проектом</h3>
+    <p class="hint">Внутри архива должен быть проект Android Studio: settings.gradle(.kts) и модуль app. Для проектов без Gradle wrapper сборка пойдёт через Gradle 8.9.</p>
+    <input type="file" id="zipFile" accept=".zip">
+    <div style="margin-top:10px"><button id="btnZipBuild" class="big">🚀 Собрать APK из zip</button></div>
+  </div>
+
+  <button id="btnBuild" class="big">🚀 Собрать APK</button>
+  <p class="hint" id="buildHint"></p>
+</div>
+
+<div class="panel">
+  <h2>2. Предпросмотр</h2>
+  <div id="preview"></div>
+</div>
+
+<div class="panel">
+  <h2>Журнал</h2>
+  <div id="log">Готов к работе.</div>
+</div>
+
+</main>
+<script>
+'use strict';
+const API = 'https://api.github.com';
+const gh = { owner:'', repo:'', token:'' };
+const state = {
+  appName: 'Моё приложение',
+  pkg: 'com.example.myapp',
+  screens: [
+    { name: 'Главный', title: 'Главная', widgets: [
+      { type:'text', uid:'w1', text:'Привет, мир!', size:20 },
+      { type:'counter', uid:'w2', text:'Нажатий: {count}' },
+      { type:'button', uid:'w3', text:'+1', actions:[ {type:'inc', name:'count', by:1} ] },
+      { type:'input', uid:'w4', id:'input1', hint:'Введите имя' },
+      { type:'button', uid:'w5', text:'Поприветствовать', actions:[ {type:'toast', text:'Привет, {input1}!'} ] },
+      { type:'button', uid:'w6', text:'На экран 2', actions:[ {type:'screen', screen:'Экран 2'} ] }
+    ]},
+    { name: 'Экран 2', title: 'Экран 2', widgets: [
+      { type:'text', uid:'w7', text:'Это второй экран', size:18 },
+      { type:'button', uid:'w8', text:'Назад', actions:[ {type:'screen', screen:'Главный'} ] }
+    ]}
+  ],
+  cur: 0
+};
+let uidCounter = 100;
+
+function log(msg, cls) {
+  const el = document.getElementById('log');
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function ghReq(path, opts = {}) {
+  const res = await fetch(API + path, Object.assign({}, opts, {
+    headers: Object.assign({
+      'Authorization': 'token ' + gh.token,
+      'Accept': 'application/vnd.github+json'
+    }, opts.headers || {})
+  }));
+  if (!res.ok) {
+    let detail = '';
+    try { const j = await res.json(); detail = j.message || JSON.stringify(j).slice(0, 300); }
+    catch (e) { detail = ''; }
+    throw new Error('GitHub API ' + res.status + ': ' + detail);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+function b64Text(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function b64Bytes(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+// ---------- редактор блоков ----------
+function curScreen() { return state.screens[state.cur]; }
+
+function renderScreenBar() {
+  const bar = document.getElementById('screenBar');
+  bar.innerHTML = '';
+  state.screens.forEach((s, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'screentab' + (i === state.cur ? ' active' : '');
+    const name = document.createElement('span');
+    name.textContent = s.name;
+    name.onclick = () => { state.cur = i; renderEditor(); };
+    tab.appendChild(name);
+    const x = document.createElement('span');
+    x.className = 'x';
+    x.textContent = '×';
+    x.title = 'Удалить экран';
+    x.onclick = (e) => { e.stopPropagation(); removeScreen(i); };
+    tab.appendChild(x);
+    bar.appendChild(tab);
+  });
+}
+
+function removeScreen(i) {
+  if (state.screens.length === 1) { alert('Нужен хотя бы один экран'); return; }
+  const name = state.screens[i].name;
+  state.screens.splice(i, 1);
+  // чистим действия-переходы на удалённый экран
+  state.screens.forEach(s => s.widgets.forEach(w => {
+    if (w.actions) w.actions.forEach(a => {
+      if (a.type === 'screen' && a.screen === name) a.screen = state.screens[0].name;
+    });
+  }));
+  if (state.cur >= state.screens.length) state.cur = 0;
+  renderEditor();
+}
+
+function renderEditor() {
+  renderScreenBar();
+  const s = curScreen();
+  document.getElementById('curScreenName').textContent = s.name;
+  const list = document.getElementById('widgetList');
+  list.innerHTML = '';
+  s.widgets.forEach((w, wi) => list.appendChild(renderWidget(w, wi)));
+  renderPreview();
+}
+
+function renderWidget(w, wi) {
+  const card = document.createElement('div');
+  card.className = 'widget';
+  const head = document.createElement('div');
+  head.className = 'whead';
+  const titles = { text: 'Текст', button: 'Кнопка', input: 'Поле ввода', counter: 'Счётчик' };
+  head.appendChild(document.createTextNode(titles[w.type] + ' · ' + w.uid));
+  const del = document.createElement('button');
+  del.className = 'danger small';
+  del.textContent = 'Удалить';
+  del.onclick = () => { curScreen().widgets.splice(wi, 1); renderEditor(); };
+  head.appendChild(del);
+  card.appendChild(head);
+
+  const field = (labelText, value, onchange) => {
+    const lab = document.createElement('label');
+    lab.textContent = labelText;
+    const inp = document.createElement('input');
+    inp.value = value || '';
+    inp.onchange = () => onchange(inp.value);
+    card.appendChild(lab); card.appendChild(inp);
+    return inp;
+  };
+
+  if (w.type === 'text') {
+    field('Текст (можно {счётчик} и {поле ввода})', w.text, v => w.text = v);
+    field('Размер шрифта', w.size, v => w.size = parseInt(v) || 16);
+  }
+  if (w.type === 'counter') {
+    field('Шаблон счётчика (имя счётчика в фигурных скобках)', w.text, v => w.text = v);
+  }
+  if (w.type === 'input') {
+    field('Подсказка', w.hint, v => w.hint = v);
+  }
+  if (w.type === 'button') {
+    field('Надпись на кнопке', w.text, v => w.text = v);
+
+    const actWrap = document.createElement('div');
+    const actTitle = document.createElement('label');
+    actTitle.textContent = 'Действия при нажатии (выполняются по порядку)';
+    actWrap.appendChild(actTitle);
+    (w.actions || []).forEach((a, ai) => actWrap.appendChild(renderAction(w, a, ai)));
+    const addBtn = document.createElement('button');
+    addBtn.className = 'secondary small';
+    addBtn.textContent = '+ Добавить действие';
+    addBtn.style.marginTop = '6px';
+    addBtn.onclick = () => { w.actions.push({ type: 'toast', text: 'Сообщение' }); renderEditor(); };
+    actWrap.appendChild(addBtn);
+    card.appendChild(actWrap);
+  }
+  return card;
+}
+
+function renderAction(w, a, ai) {
+  const row = document.createElement('div');
+  row.className = 'action';
+  const sel = document.createElement('select');
+  [
+    ['toast', 'Показать сообщение'],
+    ['settext', 'Изменить текст элемента'],
+    ['inc', 'Изменить счётчик'],
+    ['screen', 'Перейти на экран']
+  ].forEach(([v, t]) => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = t;
+    if (a.type === v) o.selected = true;
+    sel.appendChild(o);
+  });
+  sel.onchange = () => {
+    a.type = sel.value;
+    if (a.type === 'toast') a.text = 'Сообщение';
+    if (a.type === 'settext') { a.target = ''; a.text = 'Новый текст'; }
+    if (a.type === 'inc') { a.name = 'count'; a.by = 1; }
+    if (a.type === 'screen') a.screen = state.screens[0].name;
+    renderEditor();
+  };
+  row.appendChild(sel);
+
+  if (a.type === 'toast') {
+    const inp = document.createElement('input');
+    inp.value = a.text || '';
+    inp.placeholder = 'Текст сообщения, можно {переменные}';
+    inp.onchange = () => a.text = inp.value;
+    row.appendChild(inp);
+  }
+  if (a.type === 'settext') {
+    const selT = document.createElement('select');
+    const o0 = document.createElement('option');
+    o0.value = ''; o0.textContent = '— элемент —';
+    selT.appendChild(o0);
+    curScreen().widgets.forEach(tw => {
+      if (tw.type === 'text' || tw.type === 'counter' || tw.type === 'input') {
+        const o = document.createElement('option');
+        o.value = tw.uid;
+        o.textContent = tw.uid + ': ' + (tw.text || tw.hint || '').slice(0, 22);
+        if (a.target === tw.uid) o.selected = true;
+        selT.appendChild(o);
+      }
+    });
+    selT.onchange = () => a.target = selT.value;
+    row.appendChild(selT);
+    const inp = document.createElement('input');
+    inp.value = a.text || '';
+    inp.placeholder = 'Новый текст';
+    inp.onchange = () => a.text = inp.value;
+    row.appendChild(inp);
+  }
+  if (a.type === 'inc') {
+    const inpN = document.createElement('input');
+    inpN.value = a.name || 'count';
+    inpN.placeholder = 'имя счётчика';
+    inpN.style.flex = '0 0 130px';
+    inpN.onchange = () => a.name = inpN.value.trim() || 'count';
+    row.appendChild(inpN);
+    const inpV = document.createElement('input');
+    inpV.value = a.by;
+    inpV.placeholder = 'на сколько (можно -1)';
+    inpV.style.flex = '0 0 130px';
+    inpV.onchange = () => a.by = parseInt(inpV.value) || 0;
+    row.appendChild(inpV);
+  }
+  if (a.type === 'screen') {
+    const selS = document.createElement('select');
+    state.screens.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.name; o.textContent = s.name;
+      if (a.screen === s.name) o.selected = true;
+      selS.appendChild(o);
+    });
+    selS.onchange = () => a.screen = selS.value;
+    row.appendChild(selS);
+  }
+
+  const del = document.createElement('button');
+  del.className = 'danger small';
+  del.textContent = '×';
+  del.onclick = () => { w.actions.splice(ai, 1); renderEditor(); };
+  row.appendChild(del);
+  return row;
+}
+
+function addWidget(type) {
+  const s = curScreen();
+  uidCounter += 1;
+  const uid = 'w' + uidCounter;
+  if (type === 'text') s.widgets.push({ type, uid, text: 'Новый текст', size: 18 });
+  if (type === 'button') s.widgets.push({ type, uid, text: 'Кнопка', actions: [] });
+  if (type === 'input') s.widgets.push({ type, uid, id: uid, hint: 'Введите текст' });
+  if (type === 'counter') s.widgets.push({ type, uid, text: 'Счётчик: {' + uid + '}' });
+  renderEditor();
+}
+
+function renderPreview() {
+  const pv = document.getElementById('preview');
+  pv.innerHTML = '';
+  curScreen().widgets.forEach(w => {
+    const el = document.createElement('div');
+    if (w.type === 'text') { el.className = 'pv-text'; el.style.fontSize = (w.size || 16) + 'px'; el.textContent = w.text; }
+    if (w.type === 'counter') { el.className = 'pv-text'; el.textContent = w.text.replace(/\{[^}]+\}/g, '0'); }
+    if (w.type === 'input') { el.className = 'pv-input'; el.textContent = w.hint || 'Введите текст'; }
+    if (w.type === 'button') { el.className = 'pv-button'; el.textContent = w.text; }
+    pv.appendChild(el);
+  });
+}
+
+// ---------- генератор Android-проекта из блоков ----------
+function kEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '')
+    .replace(/\n/g, '\\n');
+}
+
+function counterNamesOf(screen, warnings) {
+  const names = new Set();
+  screen.widgets.forEach(w => {
+    if (w.type === 'counter') {
+      (String(w.text || '').match(/\{([^}]+)\}/g) || []).forEach(m => names.add(m.slice(1, -1)));
+    }
+    (w.actions || []).forEach(a => {
+      if (a.type === 'inc') {
+        const n = (a.name || 'count').trim();
+        if (!n) { warnings.push('действие «изменить счётчик» без имени — пропущено'); return; }
+        names.add(n);
+      }
+    });
+  });
+  return Array.from(names);
+}
+
+function generateProject(st, warnings) {
+  const pkg = (st.pkg || 'com.example.myapp').replace(/[^a-zA-Z0-9.]/g, '') || 'com.example.myapp';
+  const pkgPath = pkg.replace(/\./g, '/');
+  const appName = (st.appName || 'My App').trim() || 'My App';
+  const lines = [];
+  const W = (s) => lines.push(s);
+
+  W('package ' + pkg);
+  W('');
+  W('import android.content.Context');
+  W('import android.os.Bundle');
+  W('import android.view.View');
+  W('import android.view.ViewGroup');
+  W('import android.widget.Button');
+  W('import android.widget.EditText');
+  W('import android.widget.FrameLayout');
+  W('import android.widget.LinearLayout');
+  W('import android.widget.ScrollView');
+  W('import android.widget.TextView');
+  W('import android.widget.Toast');
+  W('import androidx.appcompat.app.AppCompatActivity');
+  W('');
+  W('class MainActivity : AppCompatActivity() {');
+  W('');
+  W('    private val views = mutableMapOf<String, View>()');
+  W('    private val counters = mutableMapOf<String, Int>()');
+  W('    private val counterNames = listOf(' + counterNamesOf(st.screens[0], warnings).concat(...st.screens.slice(1).map(s => counterNamesOf(s, warnings))).map(n => '"' + kEsc(n) + '"').join(', ') + ')');
+  W('    private val root = FrameLayout(this)');
+  W('');
+  W('    override fun onCreate(savedInstanceState: Bundle?) {');
+  W('        super.onCreate(savedInstanceState)');
+  W('        setContentView(root)');
+  W('        loadCounters()');
+  W('        showScreen(' + JSON.stringify(st.screens[0].name) + ')');
+  W('    }');
+  W('');
+  W('    private fun showScreen(name: String) {');
+  W('        root.removeAllViews()');
+  W('        val screen: View = when (name) {');
+  st.screens.forEach((s, i) => {
+    W('            ' + JSON.stringify(s.name) + ' -> buildScreen' + i + '()');
+  });
+  W('            else -> buildScreen0()');
+  W('        }');
+  W('        root.addView(screen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))');
+  W('    }');
+  W('');
+  W('    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()');
+  W('');
+  W('    private fun resolve(text: String): String {');
+  W('        var s = text');
+  W('        for ((k, v) in counters) s = s.replace("{$k}", v.toString())');
+  W('        for ((k, view) in views) {');
+  W('            if (view is EditText) s = s.replace("{$k}", view.text.toString())');
+  W('        }');
+  W('        return s');
+  W('    }');
+  W('');
+  W('    private fun refreshCounters() {');
+  W('        for ((_, view) in views) {');
+  W('            val tpl = view.tag as? String ?: continue');
+  W('            if (view is TextView) view.text = resolve(tpl)');
+  W('        }');
+  W('    }');
+  W('');
+  W('    private fun changeCounter(name: String, by: Int) {');
+  W('        counters[name] = (counters[name] ?: 0) + by');
+  W('        saveCounter(name)');
+  W('        refreshCounters()');
+  W('    }');
+  W('');
+  W('    private fun loadCounters() {');
+  W('        val prefs = getSharedPreferences("appdata", Context.MODE_PRIVATE)');
+  W('        for (name in counterNames) counters[name] = prefs.getInt(name, 0)');
+  W('    }');
+  W('');
+  W('    private fun saveCounter(name: String) {');
+  W('        val prefs = getSharedPreferences("appdata", Context.MODE_PRIVATE)');
+  W('        prefs.edit().putInt(name, counters[name] ?: 0).apply()');
+  W('    }');
+  W('');
+  W('    private fun showToast(msg: String) {');
+  W('        Toast.makeText(this, resolve(msg), Toast.LENGTH_SHORT).show()');
+  W('    }');
+  W('');
+
+  st.screens.forEach((s, si) => {
+    W('    private fun buildScreen' + si + '(): View {');
+    W('        val layout = LinearLayout(this)');
+    W('        layout.orientation = LinearLayout.VERTICAL');
+    W('        layout.setPadding(dp(20), dp(40), dp(20), dp(20))');
+    s.widgets.forEach(w => {
+      const wid = w.uid;
+      W('        val ' + wid + ': View');
+      if (w.type === 'text' || w.type === 'counter') {
+        W('        {');
+        W('            val tv = TextView(this)');
+        if (w.type === 'counter') {
+          W('            tv.tag = ' + JSON.stringify(w.text || ''));
+          W('            tv.text = resolve(tv.tag as String)');
+        } else {
+          W('            tv.text = ' + JSON.stringify(w.text || ''));
+        }
+        W('            tv.textSize = ' + (parseInt(w.size) || 16) + 'f');
+        W('            tv.setPadding(0, dp(10), 0, dp(10))');
+        W('            ' + wid + ' = tv');
+        W('        }');
+      } else if (w.type === 'input') {
+        W('        {');
+        W('            val et = EditText(this)');
+        W('            et.hint = ' + JSON.stringify(w.hint || ''));
+        W('            ' + wid + ' = et');
+        W('        }');
+      } else if (w.type === 'button') {
+        W('        {');
+        W('            val btn = Button(this)');
+        W('            btn.text = ' + JSON.stringify(w.text || 'Кнопка'));
+        W('            btn.setOnClickListener {');
+        (w.actions || []).forEach(a => {
+          if (a.type === 'toast') {
+            W('                showToast(' + JSON.stringify(a.text || '') + ')');
+          } else if (a.type === 'settext') {
+            if (!a.target || !s.widgets.find(x => x.uid === a.target)) {
+              warnings.push('кнопка "' + (w.text || '') + '": действие «изменить текст» без цели — пропущено');
+              return;
+            }
+            W('                (views["' + a.target + '"] as? TextView)?.text = resolve(' + JSON.stringify(a.text || '') + ')');
+          } else if (a.type === 'inc') {
+            const by = parseInt(a.by) || 0;
+            if (!by) { warnings.push('кнопка "' + (w.text || '') + '": счётчик не меняется (шаг 0) — пропущено'); return; }
+            W('                changeCounter(' + JSON.stringify((a.name || 'count').trim()) + ', ' + by + ')');
+          } else if (a.type === 'screen') {
+            if (!st.screens.find(x => x.name === a.screen)) {
+              warnings.push('кнопка "' + (w.text || '') + '": экран "' + a.screen + '" не найден — пропущено');
+              return;
+            }
+            W('                showScreen(' + JSON.stringify(a.screen) + ')');
+          }
+        });
+        W('            }');
+        W('            ' + wid + ' = btn');
+        W('        }');
+      }
+      W('        ' + wid + '.setPadding(' + wid + '.paddingLeft, dp(12), ' + wid + '.paddingRight, dp(12))');
+      W('        layout.addView(' + wid + ', LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))');
+      W('        views["' + wid + '"] = ' + wid);
+    });
+    W('        val scroll = ScrollView(this)');
+    W('        scroll.addView(layout)');
+    W('        return scroll');
+    W('    }');
+    W('');
+  });
+  W('}');
+  const mainKt = lines.join('\n');
+
+  const appGradle = 'plugins {\n' +
+    '    id("com.android.application")\n' +
+    '    id("org.jetbrains.kotlin.android")\n' +
+    '}\n\n' +
+    'android {\n' +
+    '    namespace = "' + pkg + '"\n' +
+    '    compileSdk = 34\n\n' +
+    '    defaultConfig {\n' +
+    '        applicationId = "' + pkg + '"\n' +
+    '        minSdk = 24\n' +
+    '        targetSdk = 34\n' +
+    '        versionCode = 1\n' +
+    '        versionName = "1.0"\n' +
+    '    }\n\n' +
+    '    buildTypes {\n' +
+    '        release {\n' +
+    '            isMinifyEnabled = false\n' +
+    '        }\n' +
+    '    }\n\n' +
+    '    compileOptions {\n' +
+    '        sourceCompatibility = JavaVersion.VERSION_17\n' +
+    '        targetCompatibility = JavaVersion.VERSION_17\n' +
+    '    }\n\n' +
+    '    kotlinOptions {\n' +
+    '        jvmTarget = "17"\n' +
+    '    }\n' +
+    '}\n\n' +
+    'dependencies {\n' +
+    '    implementation("androidx.appcompat:appcompat:1.7.0")\n' +
+    '    implementation("com.google.android.material:material:1.12.0")\n' +
+    '}\n';
+
+  const rootGradle = 'plugins {\n' +
+    '    id("com.android.application") version "8.5.2" apply false\n' +
+    '    id("org.jetbrains.kotlin.android") version "1.9.24" apply false\n' +
+    '}\n';
+
+  const settings = 'pluginManagement {\n' +
+    '    repositories {\n' +
+    '        google()\n' +
+    '        mavenCentral()\n' +
+    '        gradlePluginPortal()\n' +
+    '    }\n' +
+    '}\n\n' +
+    'dependencyResolutionManagement {\n' +
+    '    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n' +
+    '    repositories {\n' +
+    '        google()\n' +
+    '        mavenCentral()\n' +
+    '    }\n' +
+    '}\n\n' +
+    'rootProject.name = ' + JSON.stringify(appName.replace(/[^A-Za-z0-9_\- ]/g, '')) + '\n' +
+    'include(":app")\n';
+
+  const gradleProps = 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n';
+
+  const manifest = '<?xml version="1.0" encoding="utf-8"?>\n' +
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n' +
+    '    <application\n' +
+    '        android:label="' + appName.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '"\n' +
+    '        android:supportsRtl="true"\n' +
+    '        android:theme="@style/Theme.AppCompat.Light.NoActionBar">\n' +
+    '        <activity\n' +
+    '            android:name=".MainActivity"\n' +
+    '            android:exported="true">\n' +
+    '            <intent-filter>\n' +
+    '                <action android:name="android.intent.action.MAIN" />\n' +
+    '                <category android:name="android.intent.category.LAUNCHER" />\n' +
+    '            </intent-filter>\n' +
+    '        </activity>\n' +
+    '    </application>\n' +
+    '</manifest>\n';
+
+  return [
+    { path: 'settings.gradle.kts', content: settings },
+    { path: 'build.gradle.kts', content: rootGradle },
+    { path: 'gradle.properties', content: gradleProps },
+    { path: 'app/build.gradle.kts', content: appGradle },
+    { path: 'app/src/main/AndroidManifest.xml', content: manifest },
+    { path: 'app/src/main/java/' + pkgPath + '/MainActivity.kt', content: mainKt },
+    { path: '.github/workflows/build.yml', content: WORKFLOW_YML }
+  ];
+}
+
+const WORKFLOW_YML = 'name: Build APK\n' +
+  'on:\n' +
+  '  workflow_dispatch:\n' +
+  '\n' +
+  'jobs:\n' +
+  '  build:\n' +
+  '    runs-on: ubuntu-latest\n' +
+  '    steps:\n' +
+  '      - uses: actions/checkout@v4\n' +
+  '\n' +
+  '      - uses: actions/setup-java@v4\n' +
+  '        with:\n' +
+  '          distribution: temurin\n' +
+  '          java-version: \'17\'\n' +
+  '\n' +
+  '      - uses: gradle/actions/setup-gradle@v4\n' +
+  '        with:\n' +
+  '          gradle-version: 8.9\n' +
+  '\n' +
+  '      - name: Build\n' +
+  '        run: |\n' +
+  '          if [ -f ./gradlew ]; then\n' +
+  '            chmod +x ./gradlew\n' +
+  '            ./gradlew assembleDebug --no-daemon\n' +
+  '          else\n' +
+  '            gradle assembleDebug --no-daemon\n' +
+  '          fi\n' +
+  '\n' +
+  '      - name: Upload APK\n' +
+  '        uses: actions/upload-artifact@v4\n' +
+  '        with:\n' +
+  '          name: app-apk\n' +
+  '          path: app/build/outputs/apk/debug/*.apk\n';
+
+// ---------- конвейер сборки через GitHub ----------
+async function createRepoIfNeeded() {
+  const me = await ghReq('/user');
+  gh.owner = me.login;
+  try {
+    await ghReq('/repos/' + gh.owner + '/' + gh.repo);
+    log('Репозиторий «' + gh.repo + '» уже существует — используем его.');
+  } catch (e) {
+    if (String(e).includes('404')) {
+      await ghReq('/user/repos', { method: 'POST', body: JSON.stringify({ name: gh.repo, private: false, auto_init: true, description: 'APK builds' }) });
+      log('Репозиторий «' + gh.repo + '» создан.', 'ok');
+      await sleep(1500);
+    } else { throw e; }
+  }
+}
+
+async function putFile(path, content, isBinary) {
+  const b64 = isBinary ? b64Bytes(content) : b64Text(content);
+  let sha;
+  try {
+    const r = await ghReq('/repos/' + gh.owner + '/' + gh.repo + '/contents/' + encodeURIComponent(path).replace(/%2F/g, '/') + '?ref=main');
+    sha = r.sha;
+  } catch (e) { }
+  await ghReq('/repos/' + gh.owner + '/' + gh.repo + '/contents/' + encodeURIComponent(path).replace(/%2F/g, '/'), {
+    method: 'PUT',
+    body: JSON.stringify({ message: 'APK Builder: ' + path, content: b64, branch: 'main', sha: sha })
+  });
+}
+
+async function dispatchBuild() {
+  await ghReq('/repos/' + gh.owner + '/' + gh.repo + '/actions/workflows/build.yml/dispatches', {
+    method: 'POST',
+    body: JSON.stringify({ ref: 'main' })
+  });
+}
+
+async function waitRun() {
+  for (let i = 0; i < 240; i++) {
+    await sleep(10000);
+    const runs = await ghReq('/repos/' + gh.owner + '/' + gh.repo + '/actions/runs?per_page=1');
+    const run = runs.workflow_runs && runs.workflow_runs[0];
+    if (run) {
+      if (run.status === 'completed') {
+        if (run.conclusion === 'success') { log('Сборка успешно завершена!', 'ok'); return run; }
+        throw new Error('Сборка завершилась с ошибкой. Подробности в логах: ' + run.html_url);
+      }
+      if (i % 3 === 0) log('Сборка на GitHub: ' + run.status + ' (' + (i * 10) + ' с)...');
+    }
+  }
+  throw new Error('Время ожидания сборки вышло (40 минут).');
+}
+
+async function downloadArtifact(run) {
+  const arts = await ghReq('/repos/' + gh.owner + '/' + gh.repo + '/actions/runs/' + run.id + '/artifacts');
+  if (!arts.artifacts.length) throw new Error('Артефакт не найден — APK не собрался.');
+  const a = arts.artifacts[0];
+  const res = await fetch(API + '/repos/' + gh.owner + '/' + gh.repo + '/actions/artifacts/' + a.id + '/zip', {
+    headers: { 'Authorization': 'token ' + gh.token, 'Accept': 'application/vnd.github+json' }
+  });
+  if (!res.ok) throw new Error('Не удалось скачать артефакт: ' + res.status);
+  const buf = await res.arrayBuffer();
+  const zip = await JSZip.loadAsync(buf);
+  let apkName = null, apkData = null;
+  zip.forEach((path, f) => {
+    if (!f.dir && path.toLowerCase().endsWith('.apk')) { apkName = path.split('/').pop(); apkData = f.async('blob'); }
+  });
+  if (!apkName) throw new Error('В артефакте нет APK-файла.');
+  return { name: apkName, blob: await apkData };
+}
+
+function showApkLink(apk) {
+  const url = URL.createObjectURL(apk.blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = apk.name;
+  log('Готово! APK: ');
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = apk.name;
+  link.textContent = '⬇ Скачать ' + apk.name;
+  link.style.color = '#3ddc84';
+  document.getElementById('log').appendChild(link);
+}
+
+async function connect() {
+  gh.token = document.getElementById('ghToken').value.trim();
+  gh.repo = document.getElementById('ghRepo').value.trim() || 'my-apk-app';
+  if (!gh.token) { log('Вставьте токен GitHub.', 'err'); return; }
+  log('Проверяем токен...');
+  const me = await ghReq('/user');
+  gh.owner = me.login;
+  document.getElementById('ghUser').value = me.login;
+  localStorage.setItem('apkbuilder_token', gh.token);
+  localStorage.setItem('apkbuilder_repo', gh.repo);
+  log('Подключено как ' + me.login + '. Репозиторий: ' + gh.repo, 'ok');
+}
+
+async function shipFiles(files, label) {
+  await createRepoIfNeeded();
+  log('Загружаем файлы (' + files.length + ' шт.)...');
+  for (const f of files) {
+    await putFile(f.path, f.content, !!f.binary);
+    log('  ✓ ' + f.path);
+  }
+  log('Запускаем сборку ' + label + '...', 'ok');
+  await dispatchBuild();
+  log('Сборка запущена на GitHub Actions. Обычно занимает 2–6 минут. Не закрывайте вкладку.');
+  const run = await waitRun();
+  const apk = await downloadArtifact(run);
+  showApkLink(apk);
+}
+
+document.getElementById('btnBuild').onclick = async () => {
+  try {
+    state.appName = document.getElementById('appName').value.trim() || 'Моё приложение';
+    state.pkg = document.getElementById('appPkg').value.trim() || 'com.example.myapp';
+    saveState();
+    if (!gh.token || !gh.owner) { await connect(); }
+    const warnings = [];
+    const files = generateProject(state, warnings);
+    if (warnings.length) log('Предупреждения: ' + warnings.join('; '), 'err');
+    await shipFiles(files, 'приложения из конструктора');
+  } catch (e) {
+    log('Ошибка: ' + (e.message || e), 'err');
+    if (String(e.message).includes('403') || String(e.message).includes('404')) {
+      log('Похоже, у токена нет прав. Проверьте: токен должен иметь scopes "repo" И "workflow".', 'err');
+    }
+  }
+};
+
+document.getElementById('btnZipBuild').onclick = async () => {
+  try {
+    const fileInput = document.getElementById('zipFile');
+    if (!fileInput.files.length) { log('Выберите zip-файл проекта.', 'err'); return; }
+    if (!gh.token || !gh.owner) { await connect(); }
+    const f = fileInput.files[0];
+    if (f.size > 60 * 1024 * 1024) { log('Архив больше 60 МБ — GitHub не примет.', 'err'); return; }
+    log('Читаем архив ' + f.name + '...');
+    const zip = await JSZip.loadAsync(f);
+    const files = [];
+    let total = 0;
+    const names = Object.keys(zip.files);
+    if (names.length > 400) { log('Слишком много файлов (' + names.length + '). Максимум 400.', 'err'); return; }
+    for (const path of names) {
+      const entry = zip.files[path];
+      if (entry.dir) continue;
+      const clean = path.replace(/^\.?\//, '');
+      if (clean.split('/').includes('..')) { log('Подозрительный путь в архиве: ' + path, 'err'); return; }
+      const buf = await entry.async('arraybuffer');
+      total += buf.byteLength;
+      files.push({ path: clean, content: buf, binary: true });
+    }
+    if (total > 60 * 1024 * 1024) { log('Архив в распакованном виде больше 60 МБ.', 'err'); return; }
+    files.push({ path: '.github/workflows/build.yml', content: WORKFLOW_YML });
+    await shipFiles(files, 'загруженного проекта');
+  } catch (e) {
+    log('Ошибка: ' + (e.message || e), 'err');
+    if (String(e.message).includes('403') || String(e.message).includes('404')) {
+      log('Похоже, у токена нет прав. Проверьте: токен должен иметь scopes "repo" И "workflow".', 'err');
+    }
+  }
+};
+
+document.getElementById('btnConnect').onclick = async () => {
+  try { await connect(); } catch (e) { log('Ошибка подключения: ' + (e.message || e), 'err'); }
+};
+document.getElementById('btnForget').onclick = () => {
+  localStorage.removeItem('apkbuilder_token');
+  document.getElementById('ghToken').value = '';
+  log('Токен удалён из браузера.');
+};
+document.getElementById('tabBlocks').onclick = () => {
+  document.getElementById('blocksPane').classList.remove('hidden');
+  document.getElementById('zipPane').classList.add('hidden');
+  document.getElementById('tabBlocks').classList.add('active');
+  document.getElementById('tabZip').classList.remove('active');
+};
+document.getElementById('tabZip').onclick = () => {
+  document.getElementById('zipPane').classList.remove('hidden');
+  document.getElementById('blocksPane').classList.add('hidden');
+  document.getElementById('tabZip').classList.add('active');
+  document.getElementById('tabBlocks').classList.remove('active');
+};
+document.getElementById('btnAddScreen').onclick = () => {
+  const name = document.getElementById('newScreenName').value.trim();
+  if (!name) { log('Введите имя экрана.', 'err'); return; }
+  if (state.screens.find(s => s.name === name)) { log('Экран с таким именем уже есть.', 'err'); return; }
+  state.screens.push({ name, title: name, widgets: [] });
+  state.cur = state.screens.length - 1;
+  document.getElementById('newScreenName').value = '';
+  renderEditor();
+};
+
+function saveState() {
+  localStorage.setItem('apkbuilder_state', JSON.stringify(state));
+}
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem('apkbuilder_state'));
+    if (s && s.screens && s.screens.length) Object.assign(state, s);
+    const t = localStorage.getItem('apkbuilder_token');
+    if (t) document.getElementById('ghToken').value = t;
+    const r = localStorage.getItem('apkbuilder_repo');
+    if (r) document.getElementById('ghRepo').value = r;
+  } catch (e) { }
+}
+loadState();
+renderEditor();
+log('Подсказка: сначала подключите GitHub, затем собирайте из блоков или загружайте zip.');
+</script>
+</body>
+</html>
